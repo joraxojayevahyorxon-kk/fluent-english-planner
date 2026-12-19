@@ -405,7 +405,12 @@ function App() {
     recognition.onend = () => setIsListening(false)
     recognitionRef.current = recognition
     setIsListening(true)
-    recognition.start()
+    try {
+      recognition.start()
+    } catch {
+      setIsListening(false)
+      setSpeechError('Could not start the microphone. Allow microphone access or type your answer.')
+    }
   }
 
   async function reviewAnswer() {
@@ -415,6 +420,7 @@ function App() {
     }
     setSpeechError('')
     setCoachError('')
+    setCoachFeedback(null)
     if (!geminiCoachUrl) {
       setCoachFeedback(getCoachFeedback(answer))
       return
@@ -584,7 +590,7 @@ function App() {
                   </button>
                 </div>
               </div>
-              <textarea id="speaking-answer" value={answer} onChange={(event) => setAnswer(event.target.value)} placeholder="Type your answer here, or tap Speak answer and say it in English..." />
+              <textarea id="speaking-answer" maxLength={6000} value={answer} onChange={(event) => setAnswer(event.target.value)} placeholder="Type your answer here, or tap Speak answer and say it in English..." />
               {speechError && <p className="inline-error">{speechError}</p>}
               <div className="review-row">
                 <span>{answer.trim().split(/\s+/).filter(Boolean).length} words</span>

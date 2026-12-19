@@ -18,9 +18,9 @@ npm run build
 npm run preview
 ```
 
-## Deploy
+## Deploy the website
 
-Pushing to `main` builds and deploys the app to GitHub Pages:
+Open **Actions → Deploy to GitHub Pages → Run workflow** to publish the current `main` branch:
 
 <https://joraxojayevahyorxon-kk.github.io/fluent-english-planner/>
 
@@ -34,6 +34,6 @@ The public Pages site cannot safely hold an AI key. The Gemini key is read only 
 2. In the GitHub repository, open **Settings → Secrets and variables → Actions**. Add repository secrets `GEMINI_API_KEY` and `CLOUDFLARE_API_TOKEN`, and add the repository variable `CLOUDFLARE_ACCOUNT_ID`.
 3. Give the Cloudflare API token permission to edit Workers. In **Actions**, run **Deploy Gemini speaking coach**. The run log prints the Worker base URL.
 4. Add that base URL as the repository variable `GEMINI_COACH_URL` (for example, `https://fluent-english-coach.example.workers.dev`).
-5. In **Actions**, run **Deploy to GitHub Pages** again.
+5. In **Actions**, run **Deploy to GitHub Pages** again so the website uses the Worker URL.
 
 The app shows **Gemini AI connected** after the Worker health check succeeds. Without the URL configured, it continues to use its offline speaking feedback. The Worker restricts browser origins, limits input sizes, and applies a basic per-IP request throttle; set usage limits for the Gemini key in Google AI Studio as an additional safeguard. Do not put the Gemini key in frontend code or paste it into chat.
