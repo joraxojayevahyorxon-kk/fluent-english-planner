@@ -41,6 +41,13 @@ type CoachFeedback = {
   words: number
   strengths: string[]
   improvements: string[]
+  fluency: number
+  grammar: number
+  vocabulary: number
+  coherence: number
+  fillers: number
+  sentences: number
+  repeatedWords: string[]
   sampleRewrite?: string
   followUp?: string
   source: 'offline' | 'gemini'
@@ -91,20 +98,31 @@ const routineTemplate: Activity[] = [
 ]
 
 const speakingPrompts = [
-  'Describe a person who has helped you learn something important.',
-  'Describe a book or story that you enjoyed.',
-  'Describe a place where you like to study.',
-  'Describe a goal you hope to achieve in the future.',
-  'Describe a skill you would like to improve.',
+  { part: 'Part 1', title: 'Your English routine', prompt: 'How often do you practise English, and which activity helps you improve the most? Why?' },
+  { part: 'Part 1', title: 'Reading habits', prompt: 'Do you prefer reading on a screen or on paper? Which do you find easier, and why?' },
+  { part: 'Part 1', title: 'Daily technology', prompt: 'How do you use technology in your studies? Can you give one example?' },
+  { part: 'Part 2', title: 'A helpful person', prompt: 'Describe a person who has helped you learn something important. Explain who the person is, what they helped you learn, and why their help was useful.' },
+  { part: 'Part 2', title: 'A memorable place', prompt: 'Describe a place where you have concentrated very well. Explain where it is, what you do there, and why it helps you focus.' },
+  { part: 'Part 2', title: 'A useful skill', prompt: 'Describe a skill you want to improve. Explain why you chose it, how you are practising it, and what progress you hope to make.' },
+  { part: 'Part 2', title: 'A good achievement', prompt: 'Describe something difficult that you succeeded in doing. Explain the challenge, the steps you took, and how you felt afterwards.' },
+  { part: 'Part 3', title: 'Learning systems', prompt: 'How has technology changed the way people learn new skills? Can this be positive and negative?' },
+  { part: 'Part 3', title: 'Education and discipline', prompt: 'Why do some people find it difficult to maintain a consistent study routine? What can make a routine sustainable?' },
+  { part: 'Part 3', title: 'Language and confidence', prompt: 'Why do some learners lose confidence when speaking English, even if they understand it well?' },
 ]
 
 const coachTips = [
   { pattern: /\bi am agree\b/i, correction: 'Say “I agree,” not “I am agree.”' },
+  { pattern: /\bi have \d+\s+year\b/i, correction: 'Use “I am … years old” or “I have been … for … years.”' },
   { pattern: /\bhe go\b/i, correction: 'In the present simple, say “he goes.”' },
   { pattern: /\bshe go\b/i, correction: 'In the present simple, say “she goes.”' },
   { pattern: /\bi very like\b/i, correction: 'Say “I really like” or “I like ... very much.”' },
   { pattern: /\bpeople is\b/i, correction: '“People” is plural, so say “people are.”' },
   { pattern: /\bmany information\b/i, correction: '“Information” is uncountable: say “a lot of information.”' },
+  { pattern: /\b(discuss|talk|speaking) about about\b/i, correction: 'Remove the repeated “about”: “talk/discuss” does not need it twice.' },
+  { pattern: /\bdoesn['’]?t have to\b/gi, correction: 'For a person or singular subject, “doesn’t” is correct.' },
+  { pattern: /\bi didn['’]?t went\b/i, correction: 'After “didn’t,” use the base verb: “I didn’t go.”' },
+  { pattern: /\bin the next \d+ years\b/i, correction: 'A natural alternative is “over the next few years” or “in the next few years.”' },
+  { pattern: /\blearn englishs\b/i, correction: 'The correct form is “learn English”; “English” is uncountable.' },
 ]
 
 function localDateKey(date: Date) {
@@ -162,29 +180,74 @@ function getActivityMinutes(activity: Activity) {
 
 function getCoachFeedback(answer: string): CoachFeedback {
   const words = answer.trim().split(/\s+/).filter(Boolean)
+  const cleanWords = words.map((word) => word.toLowerCase().replace(/[^a-z'-]/g, '')).filter(Boolean)
   const lower = answer.toLowerCase()
-  const uniqueRatio = words.length ? new Set(words.map((word) => word.toLowerCase())).size / words.length : 0
-  const linkingWords = ['because', 'however', 'although', 'for example', 'also', 'firstly', 'finally', 'as a result']
+  const uniqueRatio = cleanWords.length ? new Set(cleanWords).size / cleanWords.length : 0
+  const linkingWords = ['because', 'however', 'although', 'for example', 'also', 'firstly', 'finally', 'as a result', 'on the other hand', 'in addition']
   const usedLinks = linkingWords.filter((word) => lower.includes(word))
+  const sentenceCount = answer.split(/[.!?]+/).filter((sentence) => sentence.trim()).length
+  const fillerWords = (lower.match(/\b(um|uh|er|actually|basically|you know|like)\b/g) ?? []).length
+  const repeatedCounter = new Map<string, number>()
+  cleanWords.forEach((word) => {
+    if (word.length > 4) repeatedCounter.set(word, (repeatedCounter.get(word) ?? 0) + 1)
+  })
+  const repeatedWords = [...repeatedCounter.entries()]
+    .filter(([word, count]) => count >= 3 && !['because', 'english', 'people', 'really', 'thing', 'things'].includes(word))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([word]) => word)
   const corrections = coachTips.filter((tip) => tip.pattern.test(answer)).map((tip) => tip.correction)
   const strengths: string[] = []
   const improvements: string[] = []
 
-  if (words.length >= 50) strengths.push(`Good speaking length: ${words.length} words gives you room to develop your answer.`)
-  else improvements.push(`Your answer is ${words.length} words. Aim for 50–90 words: give a reason and a specific example.`)
-  if (usedLinks.length >= 2) strengths.push(`Nice linking: you used ${usedLinks.slice(0, 3).join(' and ')}.`)
-  else improvements.push('Connect your ideas with phrases such as “because,” “for example,” and “as a result.”')
-  if (uniqueRatio > 0.62 && words.length > 10) strengths.push('You used a good range of vocabulary without too much repetition.')
-  else if (words.length > 10) improvements.push('Try replacing repeated words with a more precise synonym.')
-  if (/\b(example|for instance|one time|once|when i)\b/i.test(answer)) strengths.push('Your personal example makes the answer more convincing.')
-  else improvements.push('Add one real example or short story to make your answer memorable.')
+  const fluency = words.length >= 130 ? 7 : words.length >= 90 ? 6 : words.length >= 55 ? 5 : 4
+  const coherence = usedLinks.length >= 3 && /\b(why|because|example|for instance|as a result|finally|after that)\b/i.test(answer) ? 7
+    : usedLinks.length >= 2 ? 6
+      : usedLinks.length >= 1 ? 5
+        : 4
+  const vocabulary = uniqueRatio >= 0.72 ? 7 : uniqueRatio >= 0.62 ? 6 : uniqueRatio >= 0.52 ? 5 : 4
+  const grammar = corrections.length === 0 ? 7 : corrections.length <= 2 ? 5 : 4
+  const overall = Math.max(4, Math.min(9, Math.round((fluency + coherence + vocabulary + grammar) / 4)))
+
+  if (words.length >= 130) strengths.push(`Strong answer length: ${words.length} words gives you enough space to develop your ideas.`)
+  else if (words.length >= 55) strengths.push(`Your answer is substantial: ${words.length} words is an appropriate start for a long speaking response.`)
+  else improvements.push(`Your answer is only ${words.length} words. Develop it to 90–130 words with a reason, example, contrast, and result.`)
+
+  if (usedLinks.length >= 3) strengths.push(`Clear organisation: you used ${usedLinks.slice(0, 4).join(', ')}.`)
+  else improvements.push('Add stronger logical markers: use “for example” for evidence and “as a result” or “however” to show cause and contrast.')
+
+  if (uniqueRatio >= 0.62 && words.length >= 35) strengths.push('Vocabulary is varied enough to avoid serious repetition.')
+  else if (words.length >= 35) improvements.push(repeatedWords.length
+    ? `You repeat “${repeatedWords.join('”, “')}”. Replace these words with more precise alternatives.`
+    : 'Use more precise vocabulary instead of general words such as “good,” “important,” “nice,” or “thing.”')
+
+  if (/\b(example|for instance|one time|once|when i)\b/i.test(answer)) strengths.push('A specific example makes the answer feel personal and credible.')
+  else improvements.push('Do not only explain; add a short personal example with a time, place, action, and result.')
+
+  if (sentenceCount >= 4) strengths.push(`Your answer contains ${sentenceCount} clear sentence units, which supports control of ideas.`)
+  else improvements.push('Build at least 4–6 complete sentences instead of joining several ideas into one long sentence.')
+
+  if (fillerWords > 0) improvements.push(`Remove repeated fillers (${fillerWords} detected). Pause instead of saying “um,” “uh,” “like,” or “you know.”`)
   if (corrections.length) improvements.push(...corrections)
 
+  const sampleRewrite = words.length >= 20
+    ? `A stronger structure: “First, ... Then, ... For example, ... As a result, ...” Preserve your own details, but connect every point to the speaking prompt.`
+    : 'Before speaking, plan 4 points: a direct answer, a reason, a specific example, and a conclusion.'
+
   return {
-    score: Math.min(9, Math.max(4, Math.round(5 + (words.length >= 50 ? 1 : 0) + (usedLinks.length >= 2 ? 1 : 0) + (uniqueRatio > 0.62 ? 1 : 0)))),
+    score: overall,
     words: words.length,
+    fluency,
+    grammar,
+    vocabulary,
+    coherence,
+    fillers: fillerWords,
+    sentences: sentenceCount,
+    repeatedWords,
     strengths,
     improvements: improvements.slice(0, 4),
+    sampleRewrite,
+    followUp: 'Now answer for 60–90 seconds again. What is the clearest detail you could add to make the answer more memorable?',
     source: 'offline',
   }
 }
@@ -206,6 +269,13 @@ function parseGeminiFeedback(value: unknown, wordCount: number): CoachFeedback {
   return {
     score: Math.max(1, Math.min(9, Math.round(feedback.score))),
     words: wordCount,
+    fluency: 6,
+    grammar: 6,
+    vocabulary: 6,
+    coherence: 6,
+    fillers: 0,
+    sentences: 0,
+    repeatedWords: [],
     strengths: feedback.strengths.slice(0, 4),
     improvements: feedback.improvements.slice(0, 4),
     sampleRewrite: feedback.sampleRewrite,
@@ -231,6 +301,7 @@ function App() {
     geminiCoachUrl ? 'checking' : 'offline',
   )
   const [isListening, setIsListening] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
   const [speechError, setSpeechError] = useState('')
   const [timerSeconds, setTimerSeconds] = useState(60)
   const [timerRunning, setTimerRunning] = useState(false)
@@ -290,6 +361,12 @@ function App() {
     }, 1000)
     return () => window.clearInterval(interval)
   }, [timerRunning])
+
+  useEffect(() => {
+    if (!isListening) return
+    const interval = window.setInterval(() => setRecordingSeconds((seconds) => seconds + 1), 1000)
+    return () => window.clearInterval(interval)
+  }, [isListening])
 
   useEffect(() => {
     const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
@@ -406,6 +483,7 @@ function App() {
     recognition.onend = () => setIsListening(false)
     recognitionRef.current = recognition
     setIsListening(true)
+    setRecordingSeconds(0)
     try {
       recognition.start()
     } catch {
@@ -432,7 +510,7 @@ function App() {
       const response = await fetch(`${geminiCoachUrl}/api/coach`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: speakingPrompt, answer }),
+        body: JSON.stringify({ prompt: `${speakingPrompt.part}: ${speakingPrompt.prompt}`, answer }),
       })
       const result: unknown = await response.json()
       if (!response.ok) {
@@ -581,13 +659,13 @@ function App() {
             <div className="practice-main">
               <div className="practice-heading"><div className="coach-icon"><Sparkles size={21} /></div><div><p className="section-kicker">SPEAKING PRACTICE</p><h2>Your English teacher</h2></div><span className={teacherStatus === 'connected' ? 'offline-badge connected' : 'offline-badge'}>{teacherStatus === 'connected' ? 'Gemini AI connected' : teacherStatus === 'checking' ? 'Connecting Gemini…' : teacherStatus === 'unavailable' ? 'Gemini unavailable' : 'Offline practice mode'}</span></div>
               <div className="prompt-card">
-                <div><p className="section-kicker">IELTS SPEAKING · PART 2</p><h3>{speakingPrompt}</h3><span>Speak for 1–2 minutes. Give a clear answer, a reason, and a real example.</span></div>
+                <div><p className="section-kicker">{speakingPrompt.part.toUpperCase()} · {speakingPrompt.title}</p><h3>{speakingPrompt.prompt}</h3><span>{speakingPrompt.part === 'Part 2' ? 'Prepare for 1 minute, then speak for 1–2 minutes.' : 'Answer naturally, give a reason, and add one specific example.'}</span></div>
                 <button className="outline-button" onClick={nextPrompt}><ChevronRight size={16} /> New topic</button>
               </div>
               <div className="answer-toolbar">
                 <label htmlFor="speaking-answer">Your answer</label>
                 <div className="answer-actions">
-                  <button className={isListening ? 'record-button recording' : 'record-button'} onClick={isListening ? () => recognitionRef.current?.stop() : startSpeechRecognition}>
+                  <button className={isListening ? 'record-button recording' : 'record-button'} onClick={isListening ? () => { recognitionRef.current?.stop(); setIsListening(false) } : startSpeechRecognition}>
                     <Mic size={16} /> {isListening ? 'Stop recording' : 'Speak answer'}
                   </button>
                 </div>
@@ -595,7 +673,7 @@ function App() {
               <textarea id="speaking-answer" maxLength={6000} value={answer} onChange={(event) => setAnswer(event.target.value)} placeholder="Type your answer here, or tap Speak answer and say it in English..." />
               {speechError && <p className="inline-error">{speechError}</p>}
               <div className="review-row">
-                <span>{answer.trim().split(/\s+/).filter(Boolean).length} words</span>
+                <span>{answer.trim().split(/\s+/).filter(Boolean).length} words · {Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, '0')}</span>
                 <button className="save-button" onClick={reviewAnswer} disabled={coachLoading}><Sparkles size={16} /> {coachLoading ? 'Teacher is reviewing…' : 'Review my answer'}</button>
               </div>
               {coachError && (
@@ -606,7 +684,16 @@ function App() {
               )}
               {coachFeedback && (
                 <div className="feedback-card">
-                  <div className="feedback-score"><span>{coachFeedback.source === 'gemini' ? 'AI practice estimate' : 'Offline estimate'}</span><strong>{coachFeedback.score}<small>/9</small></strong><em>{coachFeedback.words} words reviewed</em></div>
+                  <div className="feedback-score">
+                    <span>{coachFeedback.source === 'gemini' ? 'AI practice estimate' : 'Offline estimate'}</span>
+                    <strong>{coachFeedback.score}<small>/9</small></strong>
+                    <em>{coachFeedback.words} words · {coachFeedback.sentences} sentences</em>
+                    <em>{coachFeedback.fillers} fillers · {coachFeedback.repeatedWords.length} repeated words</em>
+                    <div className="score-dimension"><span>Fluency</span><b>{coachFeedback.fluency}/9</b></div>
+                    <div className="score-dimension"><span>Grammar</span><b>{coachFeedback.grammar}/9</b></div>
+                    <div className="score-dimension"><span>Vocabulary</span><b>{coachFeedback.vocabulary}/9</b></div>
+                    <div className="score-dimension"><span>Coherence</span><b>{coachFeedback.coherence}/9</b></div>
+                  </div>
                   <div className="feedback-points">
                     {coachFeedback.strengths.length > 0 && <div><strong className="positive">What you did well</strong>{coachFeedback.strengths.map((tip) => <p key={tip}><Check size={15} />{tip}</p>)}</div>}
                     <div><strong>Next improvements</strong>{coachFeedback.improvements.map((tip) => <p key={tip}><ChevronRight size={15} />{tip}</p>)}</div>

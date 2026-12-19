@@ -544,6 +544,9 @@
 .feedback-score span, .feedback-score em { color: #878fa0; font-size: 9px; font-style: normal; }
 .feedback-score strong { color: #5e65d8; font-size: 35px; line-height: 1; }
 .feedback-score small { font-size: 14px; }
+.score-dimension { display: grid; grid-template-columns: 1fr auto; align-items: center; border-top: 1px solid #e5e6f5; margin-top: 3px; padding-top: 6px; font-size: 8px; }
+.score-dimension span { color: #8991a1; }
+.score-dimension b { color: #6268dc; }
 .feedback-points { padding: 14px; display: flex; flex-direction: column; gap: 14px; }
 .feedback-points > div { display: flex; flex-direction: column; gap: 7px; }
 .feedback-points strong { color: #454e63; font-size: 10px; }
