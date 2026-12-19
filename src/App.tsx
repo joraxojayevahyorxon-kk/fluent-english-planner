@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   BarChart3,
   Bell,
@@ -20,6 +20,8 @@ import {
   Utensils,
   X,
 } from 'lucide-react'
+import type { User } from '@supabase/supabase-js'
+import { supabase } from './lib/supabase'
 import './App.css'
 
 type Activity = {
@@ -286,6 +288,10 @@ function parseGeminiFeedback(value: unknown, wordCount: number): CoachFeedback {
 
 function App() {
   const [view, setView] = useState<View>('Today')
+  const [user, setUser] = useState<User | null>(null)
+  const [showAuth, setShowAuth] = useState(false)
+  const [cloudSyncStatus, setCloudSyncStatus] = useState(supabase ? 'Local mode · signing in to sync' : 'Local mode')
+  const cloudLoadedRef = useRef(false)
   const [now, setNow] = useState(() => new Date())
   const [plans, setPlans] = useState<Record<string, DayPlan>>(readPlans)
   const [reminderTime, setReminderTime] = useState(() => localStorage.getItem(REMINDER_KEY) ?? DEFAULT_REMINDER_TIME)
@@ -323,6 +329,88 @@ function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(plans))
   }, [plans])
+
+  useEffect(() => {
+    if (!supabase) return
+
+    let active = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setUser(data.session?.user ?? null)
+    })
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+      if (!session) {
+        cloudLoadedRef.current = false
+        setCloudSyncStatus('Local mode')
+      }
+    })
+    return () => {
+      active = false
+      data.subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!supabase || !user) return
+    let active = true
+    cloudLoadedRef.current = false
+    setCloudSyncStatus('Loading your plans…')
+
+    supabase
+      .from('daily_plans')
+      .select('plan_date,confirmed,activities')
+      .eq('user_id', user.id)
+      .in('plan_date', [todayKey, tomorrowKey])
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          console.error('Could not load cloud plans:', error)
+          setCloudSyncStatus('Could not load cloud plans')
+          cloudLoadedRef.current = true
+          return
+        }
+
+        if (data?.length) {
+          setPlans((current) => {
+            const merged = { ...current }
+            data.forEach((row) => {
+              merged[row.plan_date] = {
+                confirmed: row.confirmed,
+                activities: Array.isArray(row.activities) ? row.activities as Activity[] : createPlan(row.confirmed).activities,
+              }
+            })
+            return merged
+          })
+        }
+        cloudLoadedRef.current = true
+        setCloudSyncStatus('Synced to your account')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [user, todayKey, tomorrowKey])
+
+  useEffect(() => {
+    if (!supabase || !user || !cloudLoadedRef.current) return
+    const client = supabase
+    const timeout = window.setTimeout(async () => {
+      setCloudSyncStatus('Saving…')
+      const rows = [todayKey, tomorrowKey]
+        .filter((dateKey) => plans[dateKey])
+        .map((dateKey) => ({
+          user_id: user.id,
+          plan_date: dateKey,
+          confirmed: plans[dateKey].confirmed,
+          activities: plans[dateKey].activities,
+        }))
+      const { error } = await client
+        .from('daily_plans')
+        .upsert(rows, { onConflict: 'user_id,plan_date' })
+      setCloudSyncStatus(error ? 'Could not sync plans' : 'Synced to your account')
+    }, 700)
+    return () => window.clearTimeout(timeout)
+  }, [plans, user, todayKey, tomorrowKey])
 
   useEffect(() => {
     localStorage.setItem(REMINDER_KEY, reminderTime)
@@ -570,7 +658,13 @@ function App() {
         </div>
         <div className="sidebar-bottom">
           <button className="nav-item" onClick={enableNotifications}><CircleHelp size={19} /><span>Enable reminders</span></button>
-          <div className="profile"><div className="avatar">A</div><div className="profile-text"><strong>English learner</strong><span>Daily practice</span></div></div>
+          <button className="profile" onClick={() => setShowAuth(true)}>
+            <div className="avatar">{user?.email?.[0]?.toUpperCase() ?? 'A'}</div>
+            <div className="profile-text">
+              <strong>{user?.email ?? 'Local learner'}</strong>
+              <span>{cloudSyncStatus}</span>
+            </div>
+          </button>
         </div>
       </aside>
 
@@ -730,6 +824,12 @@ function App() {
       </main>
 
       {showAddActivity && <ActivityModal onClose={() => setShowAddActivity(false)} onAdd={addActivity} />}
+      {showAuth && (
+        <AuthModal
+          user={user}
+          onClose={() => setShowAuth(false)}
+        />
+      )}
 
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {([
@@ -789,6 +889,95 @@ function ActivityList({
           </article>
         )
       })}
+    </div>
+  )
+}
+
+function AuthModal({ user, onClose }: { user: User | null; onClose: () => void }) {
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase) {
+      setStatus('Supabase is not configured. Add the public Supabase URL and anon key.')
+      return
+    }
+    setBusy(true)
+    setStatus('')
+    const action = mode === 'signup'
+      ? supabase.auth.signUp({ email: email.trim(), password })
+      : supabase.auth.signInWithPassword({ email: email.trim(), password })
+    const { error } = await action
+    setBusy(false)
+    if (error) {
+      setStatus(error.message)
+      return
+    }
+    setStatus(mode === 'signup'
+      ? 'Account created. Check your email if confirmation is required.'
+      : 'Signed in. Your plans will sync across devices.')
+  }
+
+  async function signInWithGoogle() {
+    if (!supabase) {
+      setStatus('Supabase is not configured.')
+      return
+    }
+    setBusy(true)
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.href },
+    })
+    if (error) {
+      setBusy(false)
+      setStatus(error.message)
+    }
+  }
+
+  async function signOut() {
+    if (!supabase) return
+    setBusy(true)
+    await supabase.auth.signOut()
+    setBusy(false)
+    onClose()
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <form className="auth-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
+        <div className="modal-heading">
+          <div><p className="section-kicker">{user ? 'YOUR ACCOUNT' : 'FLUENT ACCOUNT'}</p><h2>{user ? 'Signed in' : mode === 'signup' ? 'Create your account' : 'Welcome back'}</h2></div>
+          <button type="button" className="icon-button" onClick={onClose}><X size={18} /></button>
+        </div>
+
+        {user ? (
+          <div className="account-summary">
+            <div className="avatar">{user.email?.[0]?.toUpperCase() ?? 'A'}</div>
+            <div><strong>{user.email}</strong><span>Plans sync across signed-in devices</span></div>
+            <button type="button" className="outline-button" onClick={signOut} disabled={busy}>Sign out</button>
+          </div>
+        ) : (
+          <>
+            <button type="button" className="google-button" onClick={signInWithGoogle} disabled={busy || !supabase}>
+              Continue with Google
+            </button>
+            <div className="auth-divider"><span>or use email</span></div>
+            <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
+            <label>Password<input type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 6 characters" /></label>
+            {status && <p className="auth-status">{status}</p>}
+            <button className="save-button auth-submit" type="submit" disabled={busy || !email.trim() || password.length < 6}>
+              {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}
+            </button>
+            <button type="button" className="auth-switch" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setStatus('') }}>
+              {mode === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account'}
+            </button>
+          </>
+        )}
+      </form>
     </div>
   )
 }

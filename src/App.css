@@ -81,10 +81,17 @@
 
 .profile {
   border-top: 1px solid #edf0f5;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: transparent;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 15px 4px 2px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
 }
 
 .avatar {
@@ -606,6 +613,37 @@
 .activity-modal input:focus { border-color: #8b90e8; }
 .modal-times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .modal-save:disabled { opacity: .45; cursor: default; }
+
+.auth-modal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(420px, calc(100vw - 30px));
+  transform: translate(-50%, -50%);
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgba(28, 38, 62, .18);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-modal label { display: flex; flex-direction: column; gap: 6px; color: #737b8c; font-size: 10px; font-weight: 700; }
+.auth-modal input { height: 42px; border: 1px solid #e5e7ee; border-radius: 8px; padding: 0 10px; color: #3d465d; outline: none; }
+.auth-modal input:focus { border-color: #8b90e8; box-shadow: 0 0 0 3px #f0f1ff; }
+.google-button { min-height: 42px; border: 1px solid #e2e5ed; border-radius: 9px; background: #fff; color: #3d465d; font-size: 12px; font-weight: 750; }
+.google-button:disabled { opacity: .5; }
+.auth-divider { display: flex; align-items: center; color: #9ba1af; font-size: 9px; gap: 8px; }
+.auth-divider::before, .auth-divider::after { content: ''; height: 1px; background: #edf0f5; flex: 1; }
+.auth-status { margin: 0; border-radius: 8px; background: #f6f7fb; color: #70798a; padding: 9px; font-size: 10px; line-height: 1.45; }
+.auth-submit { width: 100%; min-height: 42px; }
+.auth-submit:disabled { opacity: .45; }
+.auth-switch { border: 0; background: transparent; color: #6268dc; font-size: 10px; font-weight: 700; }
+.account-summary { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: center; min-height: 70px; }
+.account-summary > div:nth-child(2) { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.account-summary strong { color: #30394f; font-size: 11px; overflow-wrap: anywhere; }
+.account-summary span { color: #969dac; font-size: 9px; }
 
 .mobile-nav { display: none; }
 

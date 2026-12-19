@@ -37,3 +37,15 @@ The public Pages site cannot safely hold an AI key. The Gemini key is read only 
 5. In **Actions**, run **Deploy to GitHub Pages** again so the website uses the Worker URL.
 
 The app shows **Gemini AI connected** after the Worker health check succeeds. Without the URL configured, it continues to use its offline speaking feedback. The Worker restricts browser origins, limits input sizes, and applies a basic per-IP request throttle; set usage limits for the Gemini key in Google AI Studio as an additional safeguard. Do not put the Gemini key in frontend code or paste it into chat.
+
+## Enable account login and cross-device sync
+
+The app uses Supabase email/password and Google authentication. Supabase configuration is optional: until it is configured, plans continue to work in local browser storage.
+
+1. Create a Supabase project.
+2. Run `supabase/migrations/20261219193000_create_daily_plans.sql` in the Supabase SQL Editor.
+3. In **Authentication → Providers**, enable Email and Google. Add the GitHub Pages URL to the allowed redirect URLs.
+4. In GitHub repository variables, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` (from Supabase **Project Settings → API**). These are public browser values; never add the service-role key.
+5. Redeploy the website with **Actions → Deploy to GitHub Pages**.
+
+Google sign-in also requires the provider client ID and secret from Google Cloud, configured inside Supabase.
