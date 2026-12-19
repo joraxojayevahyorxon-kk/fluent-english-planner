@@ -82,7 +82,7 @@ const STORAGE_KEY = 'fluent-daily-plans-v3'
 const REMINDER_KEY = 'fluent-plan-reminder-time'
 const DEFAULT_REMINDER_TIME = '19:45'
 const geminiCoachUrl = (import.meta.env.VITE_GEMINI_COACH_URL ?? '').replace(/\/+$/, '')
-const appBuild = 'Personal 1.2'
+const appBuild = 'Personal 2.0'
 
 const speakingPrompts = [
   { part: 'Part 1', title: 'Your English routine', prompt: 'How often do you practise English, and which activity helps you improve the most? Why?' },
@@ -293,6 +293,17 @@ function App() {
   )
   const [isListening, setIsListening] = useState(false)
   const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const [audioUrl, setAudioUrl] = useState('')
+  const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem('fluent-onboarding-v1'))
+  const [profile, setProfile] = useState(() => {
+    const saved = localStorage.getItem('fluent-profile-v1')
+    if (!saved) return { wakeTime: '05:00', schoolTime: '07:00', targetScore: '7.0', goal: 'IELTS Speaking' }
+    try {
+      return JSON.parse(saved) as { wakeTime: string; schoolTime: string; targetScore: string; goal: string }
+    } catch {
+      return { wakeTime: '05:00', schoolTime: '07:00', targetScore: '7.0', goal: 'IELTS Speaking' }
+    }
+  })
   const [speechError, setSpeechError] = useState('')
   const [timerSeconds, setTimerSeconds] = useState(60)
   const [timerRunning, setTimerRunning] = useState(false)
@@ -300,6 +311,7 @@ function App() {
   const [focusRunning, setFocusRunning] = useState(false)
   const [focusActivityId, setFocusActivityId] = useState('')
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
 
   const todayKey = localDateKey(now)
   const tomorrowDate = shiftDate(now, 1)
@@ -491,6 +503,22 @@ function App() {
     }
   }, [now, reminderTime, todayKey, tomorrowPlan.confirmed])
 
+  useEffect(() => {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return
+    const currentMinutes = now.getHours() * 60 + now.getMinutes()
+    todayActivities.forEach((activity) => {
+      const [hours, minutes] = activity.start.split(':').map(Number)
+      if (hours * 60 + minutes - currentMinutes !== 10) return
+      const reminderKey = `fluent-activity-${todayKey}-${activity.id}-${activity.start}`
+      if (localStorage.getItem(reminderKey)) return
+      localStorage.setItem(reminderKey, 'sent')
+      new Notification(`${activity.title} starts in 10 minutes`, {
+        body: `${activity.start}–${activity.end}`,
+        icon: `${import.meta.env.BASE_URL}icon.svg`,
+      })
+    })
+  }, [now, todayActivities, todayKey])
+
   const completedCount = todayPlan.activities.filter((activity) => activity.completed).length
   const completionPercent = todayPlan.activities.length
     ? Math.round((completedCount / todayPlan.activities.length) * 100)
@@ -593,12 +621,39 @@ function App() {
     recognitionRef.current = recognition
     setIsListening(true)
     setRecordingSeconds(0)
+    setAudioUrl('')
+    if (navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+        const recorder = new MediaRecorder(stream)
+        const chunks: Blob[] = []
+        recorder.ondataavailable = (event) => {
+          if (event.data.size) chunks.push(event.data)
+        }
+        recorder.onstop = () => {
+          stream.getTracks().forEach((track) => track.stop())
+          if (chunks.length) {
+            setAudioUrl((previous) => {
+              if (previous) URL.revokeObjectURL(previous)
+              return URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }))
+            })
+          }
+        }
+        mediaRecorderRef.current = recorder
+        recorder.start()
+      }).catch(() => setSpeechError('Audio recording is unavailable. Speech recognition may still work.'))
+    }
     try {
       recognition.start()
     } catch {
       setIsListening(false)
       setSpeechError('Could not start the microphone. Allow microphone access or type your answer.')
     }
+  }
+
+  function stopSpeaking() {
+    recognitionRef.current?.stop()
+    mediaRecorderRef.current?.stop()
+    setIsListening(false)
   }
 
   async function reviewAnswer() {
@@ -829,13 +884,19 @@ function App() {
               <div className="answer-toolbar">
                 <label htmlFor="speaking-answer">Your answer</label>
                 <div className="answer-actions">
-                  <button className={isListening ? 'record-button recording' : 'record-button'} onClick={isListening ? () => { recognitionRef.current?.stop(); setIsListening(false) } : startSpeechRecognition}>
+                  <button className={isListening ? 'record-button recording' : 'record-button'} onClick={isListening ? stopSpeaking : startSpeechRecognition}>
                     <Mic size={16} /> {isListening ? 'Stop recording' : 'Speak answer'}
                   </button>
                 </div>
               </div>
               <textarea id="speaking-answer" maxLength={6000} value={answer} onChange={(event) => setAnswer(event.target.value)} placeholder="Type your answer here, or tap Speak answer and say it in English..." />
               {speechError && <p className="inline-error">{speechError}</p>}
+              {audioUrl && (
+                <div className="audio-review">
+                  <strong>Your recording</strong>
+                  <audio controls src={audioUrl} />
+                </div>
+              )}
               <div className="review-row">
                 <span>{answer.trim().split(/\s+/).filter(Boolean).length} words · {Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, '0')}</span>
                 <button className="save-button" onClick={reviewAnswer} disabled={coachLoading}><Sparkles size={16} /> {coachLoading ? 'Teacher is reviewing…' : 'Review my answer'}</button>
@@ -894,6 +955,17 @@ function App() {
       </main>
 
       {showAddActivity && <ActivityModal onClose={() => setShowAddActivity(false)} onAdd={addActivity} />}
+      {showOnboarding && (
+        <OnboardingModal
+          initialProfile={profile}
+          onComplete={(nextProfile) => {
+            setProfile(nextProfile)
+            localStorage.setItem('fluent-profile-v1', JSON.stringify(nextProfile))
+            localStorage.setItem('fluent-onboarding-v1', 'completed')
+            setShowOnboarding(false)
+          }}
+        />
+      )}
       {showAuth && (
         <AuthModal
           user={user}
@@ -959,6 +1031,54 @@ function ActivityList({
           </article>
         )
       })}
+    </div>
+  )
+}
+
+function OnboardingModal({
+  initialProfile,
+  onComplete,
+}: {
+  initialProfile: { wakeTime: string; schoolTime: string; targetScore: string; goal: string }
+  onComplete: (profile: { wakeTime: string; schoolTime: string; targetScore: string; goal: string }) => void
+}) {
+  const [wakeTime, setWakeTime] = useState(initialProfile.wakeTime)
+  const [schoolTime, setSchoolTime] = useState(initialProfile.schoolTime)
+  const [targetScore, setTargetScore] = useState(initialProfile.targetScore)
+  const [goal, setGoal] = useState(initialProfile.goal)
+
+  return (
+    <div className="onboarding-backdrop">
+      <form
+        className="onboarding-modal"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onComplete({ wakeTime, schoolTime, targetScore, goal })
+        }}
+      >
+        <div className="onboarding-mark">F</div>
+        <p className="section-kicker">PERSONAL SETUP · 60 SECONDS</p>
+        <h2>Design a routine that fits you</h2>
+        <p className="onboarding-copy">Fluent will use this information to keep planning realistic and speaking practice focused.</p>
+        <div className="onboarding-grid">
+          <label>Typical wake-up time<input type="time" value={wakeTime} onChange={(event) => setWakeTime(event.target.value)} /></label>
+          <label>Typical school/start time<input type="time" value={schoolTime} onChange={(event) => setSchoolTime(event.target.value)} /></label>
+        </div>
+        <label>Main goal
+          <select value={goal} onChange={(event) => setGoal(event.target.value)}>
+            <option>IELTS Speaking</option>
+            <option>Daily conversation</option>
+            <option>English for university</option>
+            <option>Public speaking</option>
+          </select>
+        </label>
+        <label>Target speaking score
+          <select value={targetScore} onChange={(event) => setTargetScore(event.target.value)}>
+            {['5.5', '6.0', '6.5', '7.0', '7.5', '8.0', '8.5', '9.0'].map((score) => <option key={score}>{score}</option>)}
+          </select>
+        </label>
+        <button className="save-button onboarding-submit" type="submit">Build my personal plan</button>
+      </form>
     </div>
   )
 }

@@ -793,3 +793,69 @@
   .focus-strip-controls .save-button { min-height: 34px; }
   .empty-plan-actions { width: 100%; flex-direction: column; }
 }
+
+/* High-contrast black study theme */
+:root { color-scheme: dark; }
+body { background: #090b10; }
+.app-shell { background: #090b10; color: #f3f5f7; }
+.sidebar { background: #0d1016; border-right-color: #20242d; }
+.brand, .topbar h1, .section-heading h2, .plan-toolbar h2, .profile-text strong,
+.activity-copy h3, .timeline-time strong, .planner-date strong, .modal-heading h2,
+.practice-heading h2, .prompt-card h3, .practice-main textarea,
+.prep-card h3, .progress-subtitle, .progress-hero h2, .empty-plan h3,
+.auth-modal input, .activity-modal input { color: #f4f6f8; }
+.main-content { background: #090b10; }
+.nav-item { color: #9ba3b2; }
+.nav-item.active { background: #171b27; color: #a6aaff; }
+.nav-item:hover, .nav-item.active:hover { background: #171b27; }
+.sidebar-reminder, .summary-strip > div, .schedule-section, .activity-card,
+.plan-toolbar + .timeline, .reminder-settings, .practice-main, .prep-card,
+.prompt-card, .feedback-card, .teacher-note, .progress-view, .progress-bar,
+.activity-modal, .auth-modal, .account-summary { background: #11151d; border-color: #252a35; }
+.sidebar-reminder { background: #12141f; border-color: #292d3d; }
+.sidebar-reminder strong, .reminder-copy strong, .activity-copy span,
+.summary-strip p span, .streak span, .eyebrow, .section-kicker,
+.timeline-time span, .activity-end, .reminder-copy span, .profile-text span,
+.prompt-card span, .teacher-note span, .progress-description,
+.progress-hero span:not(.summary-icon), .empty-plan p { color: #969dab; }
+.build-badge, .streak, .icon-button, .dismiss-button, .outline-button,
+.day-tab, .coach-shortcut, .record-button, .activity-check,
+.activity-title-input, .activity-edit-controls input, .reminder-time input,
+.activity-modal input, .auth-modal input { background: #11151d; border-color: #2a303b; color: #bbc1cc; }
+.day-tab.active { background: #171b27; border-color: #30364a; color: #b6b9ff; }
+.reminder-banner, .planner-intro, .prompt-card, .focus-strip { background: #121522; border-color: #292e43; }
+.timeline-rail::before { background: #292e38; }
+.timeline-dot { background: #11151d; border-color: #303642; }
+.activity-card:has(.activity-title-input) { background: #11151d; }
+.timeline-item.completed .activity-card { background: #101812; }
+.feedback-card { background: #11151d; }
+.feedback-score { background: #171827; }
+.feedback-score span, .feedback-score em, .feedback-points p { color: #9ba2b1; }
+.feedback-points strong { color: #dde1e7; }
+.practice-main textarea { background: #0d1016; border-color: #2a303b; }
+.practice-main textarea::placeholder { color: #727987; }
+.progress-bar { background: #242936; }
+.empty-plan { background: #0d1016; border-color: #2b303a; }
+.mobile-nav { background: rgba(13,16,22,.97); border-color: #292e38; }
+.mobile-nav-item { color: #858d9c; }
+.mobile-nav-item.active { color: #aaaeff; }
+.modal-backdrop, .onboarding-backdrop, .coach-backdrop { background: rgba(0,0,0,.72); }
+.activity-modal, .auth-modal, .onboarding-modal { background: #11151d; border: 1px solid #292e38; box-shadow: 0 24px 70px rgba(0,0,0,.55); }
+.onboarding-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; background: rgba(0,0,0,.82); backdrop-filter: blur(8px); }
+.onboarding-modal { width: min(480px, calc(100vw - 30px)); border-radius: 18px; padding: 26px; display: flex; flex-direction: column; gap: 12px; }
+.onboarding-mark { width: 44px; height: 44px; border-radius: 13px; background: #777de8; color: #fff; display: grid; place-items: center; font-weight: 850; margin-bottom: 3px; }
+.onboarding-modal h2 { color: #f5f7f9; margin: 0; font-size: 23px; }
+.onboarding-copy { color: #9da4b2; font-size: 12px; line-height: 1.55; margin: 0 0 3px; }
+.onboarding-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.onboarding-modal label { display: flex; flex-direction: column; gap: 6px; color: #aab0bc; font-size: 10px; font-weight: 700; }
+.onboarding-modal input, .onboarding-modal select { height: 42px; border: 1px solid #303642; border-radius: 8px; background: #0d1016; color: #f2f4f7; padding: 0 10px; }
+.onboarding-submit { margin-top: 5px; width: 100%; }
+.audio-review { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; border: 1px solid #292e38; border-radius: 9px; background: #0d1016; margin-top: 10px; padding: 8px 10px; }
+.audio-review strong { color: #bdc3ce; font-size: 10px; }
+.audio-review audio { width: 100%; height: 34px; }
+
+@media (max-width: 760px) {
+  .onboarding-grid { grid-template-columns: 1fr; }
+  .onboarding-modal { padding: 20px; }
+  .audio-review { grid-template-columns: 1fr; }
+}
