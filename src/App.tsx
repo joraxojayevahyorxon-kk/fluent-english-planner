@@ -78,26 +78,11 @@ declare global {
   }
 }
 
-const STORAGE_KEY = 'fluent-daily-plans-v2'
+const STORAGE_KEY = 'fluent-daily-plans-v3'
 const REMINDER_KEY = 'fluent-plan-reminder-time'
 const DEFAULT_REMINDER_TIME = '19:45'
 const geminiCoachUrl = (import.meta.env.VITE_GEMINI_COACH_URL ?? '').replace(/\/+$/, '')
-const appBuild = 'Routine 1.1'
-
-const routineTemplate: Activity[] = [
-  { id: 'wake', title: 'Wake up', start: '05:00', end: '05:30', kind: 'routine', completed: false },
-  { id: 'run', title: 'Running 🏃‍♂️', start: '05:30', end: '06:00', kind: 'routine', completed: false },
-  { id: 'breakfast', title: 'Breakfast', start: '06:00', end: '06:20', kind: 'meal', completed: false },
-  { id: 'shadowing', title: 'Shadowing', start: '06:20', end: '07:00', kind: 'study', completed: false },
-  { id: 'school', title: 'School', start: '07:00', end: '13:25', kind: 'school', completed: false },
-  { id: 'lunch', title: 'Lunch', start: '13:35', end: '14:00', kind: 'meal', completed: false },
-  { id: 'reading', title: 'Reading', start: '14:00', end: '17:00', kind: 'study', completed: false },
-  { id: 'listening', title: 'Listening', start: '17:00', end: '19:00', kind: 'study', completed: false },
-  { id: 'transcribing', title: 'Transcribing', start: '19:00', end: '19:50', kind: 'study', completed: false },
-  { id: 'dinner', title: 'Dinner', start: '20:00', end: '20:35', kind: 'meal', completed: false },
-  { id: 'podcast', title: 'YouTube podcast', start: '20:50', end: '21:50', kind: 'study', completed: false },
-  { id: 'sleep', title: 'Sleep 💤', start: '22:00', end: '05:00', kind: 'sleep', completed: false },
-]
+const appBuild = 'Personal 1.2'
 
 const speakingPrompts = [
   { part: 'Part 1', title: 'Your English routine', prompt: 'How often do you practise English, and which activity helps you improve the most? Why?' },
@@ -146,7 +131,7 @@ function readPlans(): Record<string, DayPlan> {
   try {
     return JSON.parse(saved) as Record<string, DayPlan>
   } catch (error) {
-    console.error('Could not read the saved daily plans. Showing the default routine instead.', error)
+    console.error('Could not read the saved daily plans. Starting with an empty personal plan instead.', error)
     return {}
   }
 }
@@ -166,7 +151,7 @@ function formatDay(date: Date, options: Intl.DateTimeFormatOptions = { weekday: 
 function createPlan(confirmed: boolean): DayPlan {
   return {
     confirmed,
-    activities: routineTemplate.map((activity) => ({ ...activity, completed: false })),
+    activities: [],
   }
 }
 
@@ -311,6 +296,9 @@ function App() {
   const [speechError, setSpeechError] = useState('')
   const [timerSeconds, setTimerSeconds] = useState(60)
   const [timerRunning, setTimerRunning] = useState(false)
+  const [focusSeconds, setFocusSeconds] = useState(25 * 60)
+  const [focusRunning, setFocusRunning] = useState(false)
+  const [focusActivityId, setFocusActivityId] = useState('')
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
 
   const todayKey = localDateKey(now)
@@ -320,6 +308,25 @@ function App() {
   const plan = plans[selectedKey] ?? createPlan(selectedKey === todayKey)
   const todayPlan = plans[todayKey] ?? createPlan(true)
   const tomorrowPlan = plans[tomorrowKey] ?? createPlan(false)
+  const currentMinutes = now.getHours() * 60 + now.getMinutes()
+  const todayActivities = [...todayPlan.activities].sort((a, b) => a.start.localeCompare(b.start))
+  const activeActivity = todayActivities.find((activity) => {
+    const [startHour, startMinute] = activity.start.split(':').map(Number)
+    const [endHour, endMinute] = activity.end.split(':').map(Number)
+    const start = startHour * 60 + startMinute
+    let end = endHour * 60 + endMinute
+    if (end <= start) end += 24 * 60
+    const adjustedCurrent = end > 1440 && currentMinutes < start ? currentMinutes + 1440 : currentMinutes
+    return adjustedCurrent >= start && adjustedCurrent < end
+  })
+  const nextActivity = todayActivities.find((activity) => {
+    const [startHour, startMinute] = activity.start.split(':').map(Number)
+    return startHour * 60 + startMinute > currentMinutes
+  })
+  const focusActivity = todayActivities.find((activity) => activity.id === focusActivityId)
+    ?? activeActivity
+    ?? nextActivity
+    ?? null
   const todayLabel = useMemo(() => formatDay(now), [now])
   const sortedActivities = useMemo(
     () => [...plan.activities].sort((a, b) => a.start.localeCompare(b.start)),
@@ -449,6 +456,20 @@ function App() {
     }, 1000)
     return () => window.clearInterval(interval)
   }, [timerRunning])
+
+  useEffect(() => {
+    if (!focusRunning) return
+    const interval = window.setInterval(() => {
+      setFocusSeconds((seconds) => {
+        if (seconds <= 1) {
+          setFocusRunning(false)
+          return 0
+        }
+        return seconds - 1
+      })
+    }, 1000)
+    return () => window.clearInterval(interval)
+  }, [focusRunning])
 
   useEffect(() => {
     if (!isListening) return
@@ -632,7 +653,25 @@ function App() {
     setTimerSeconds(60)
   }
 
+  function startFocus(activity: Activity) {
+    setFocusActivityId(activity.id)
+    const minutes = getActivityMinutes(activity)
+    setFocusSeconds(Math.max(5 * 60, minutes * 60))
+    setFocusRunning(true)
+  }
+
+  function resetFocus() {
+    setFocusRunning(false)
+    if (focusActivity) {
+      const minutes = getActivityMinutes(focusActivity)
+      setFocusSeconds(Math.max(5 * 60, minutes * 60))
+    } else {
+      setFocusSeconds(25 * 60)
+    }
+  }
+
   const timerText = `${String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:${String(timerSeconds % 60).padStart(2, '0')}`
+  const focusText = `${String(Math.floor(focusSeconds / 60)).padStart(2, '0')}:${String(focusSeconds % 60).padStart(2, '0')}`
 
   return (
     <div className="app-shell">
@@ -711,11 +750,42 @@ function App() {
                 <div><p className="section-kicker">DAILY ROUTINE</p><h2>{formatDay(now)}</h2></div>
                 <button className="coach-shortcut" onClick={() => setView('Speaking coach')}><Sparkles size={16} /> Speaking coach</button>
               </div>
-              <ActivityList
-                activities={[...(plans[todayKey]?.activities ?? createPlan(true).activities)].sort((a, b) => a.start.localeCompare(b.start))}
-                editable={false}
-                onToggle={toggleActivity}
-              />
+              {todayActivities.length > 0 ? (
+                <>
+                  <div className="focus-strip">
+                    <div className="focus-strip-copy">
+                      <span>{activeActivity ? 'IN PROGRESS' : nextActivity ? 'NEXT BLOCK' : 'FOCUS BLOCK'}</span>
+                      <strong>{focusActivity?.title ?? 'Choose an activity'}</strong>
+                      <small>{focusActivity ? `${focusActivity.start} – ${focusActivity.end}` : 'Add activities to today to begin controlled focus.'}</small>
+                    </div>
+                    <div className="focus-strip-controls">
+                      <strong className="focus-clock">{focusText}</strong>
+                      {focusActivity && (
+                        <button className="save-button" onClick={() => focusRunning ? setFocusRunning(false) : startFocus(focusActivity)}>
+                          {focusRunning ? <Pause size={16} /> : <Play size={16} />}
+                          {focusRunning ? 'Pause' : 'Start focus'}
+                        </button>
+                      )}
+                      {focusActivity && <button className="icon-button" aria-label="Reset focus timer" onClick={resetFocus}><Clock3 size={16} /></button>}
+                    </div>
+                  </div>
+                  <ActivityList
+                    activities={todayActivities}
+                    editable={false}
+                    onToggle={toggleActivity}
+                  />
+                </>
+              ) : (
+                <div className="empty-plan">
+                  <div className="empty-plan-icon"><CalendarDays size={24} /></div>
+                  <h3>Create your own day</h3>
+                  <p>No preloaded activities are assigned to you. Build today and tomorrow around your real schedule.</p>
+                  <div className="empty-plan-actions">
+                    <button className="save-button" onClick={() => setShowAddActivity(true)}><Plus size={16} /> Add today’s activity</button>
+                    <button className="outline-button" onClick={() => setView('Plan tomorrow')}><CalendarDays size={16} /> Plan tomorrow</button>
+                  </div>
+                </div>
+              )}
             </section>
           </>
         )}

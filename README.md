@@ -2,7 +2,7 @@
 
 A responsive installable web app for a daily routine, next-day planning, reminders, and English speaking practice.
 
-The default schedule follows the requested routine from 05:00 wake-up through 22:00 sleep. Tomorrow's plan can be edited and confirmed, and the daily planning reminder time is configurable. The speaking coach accepts typed answers or browser speech recognition and gives feedback on answer length, linking phrases, examples, repetition, and common grammar slips.
+Each account starts with an empty personal schedule, with no fixed activities preloaded from another user. Today and tomorrow can be built separately, edited, and confirmed. The daily planning reminder time is configurable. The speaking coach accepts typed answers or browser speech recognition and gives feedback on answer length, linking phrases, examples, repetition, common grammar slips, and practice dimensions.
 
 ## Run locally
 
