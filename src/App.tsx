@@ -73,6 +73,7 @@ const STORAGE_KEY = 'fluent-daily-plans-v2'
 const REMINDER_KEY = 'fluent-plan-reminder-time'
 const DEFAULT_REMINDER_TIME = '19:45'
 const geminiCoachUrl = (import.meta.env.VITE_GEMINI_COACH_URL ?? '').replace(/\/+$/, '')
+const appBuild = 'Routine 1.1'
 
 const routineTemplate: Activity[] = [
   { id: 'wake', title: 'Wake up', start: '05:00', end: '05:30', kind: 'routine', completed: false },
@@ -502,6 +503,7 @@ function App() {
             <h1>{view === 'Today' ? 'Your day, by design' : view}</h1>
           </div>
           <div className="header-actions">
+            <div className="build-badge" title={`Fluent build ${appBuild}`}>{appBuild}</div>
             <div className="streak"><Flame size={17} fill="currentColor" /><strong>{completedCount}/{todayPlan.activities.length}</strong><span>done today</span></div>
           </div>
         </header>

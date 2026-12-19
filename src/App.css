@@ -137,6 +137,19 @@
 
 .streak strong { color: #353d54; }
 .streak span { color: #969dac; }
+.build-badge {
+  min-height: 38px;
+  border: 1px solid #eceef4;
+  border-radius: 10px;
+  background: #fff;
+  color: #7a8192;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 9px;
+  font-weight: 750;
+  white-space: nowrap;
+}
 
 .reminder-banner {
   border: 1px solid #e4e5ff;
