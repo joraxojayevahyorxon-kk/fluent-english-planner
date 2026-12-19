@@ -854,6 +854,147 @@ body { background: #090b10; }
 .audio-review strong { color: #bdc3ce; font-size: 10px; }
 .audio-review audio { width: 100%; height: 34px; }
 
+.theme-button {
+  min-width: 38px;
+  height: 38px;
+  border: 1px solid #2a303b;
+  border-radius: 10px;
+  background: #11151d;
+  color: #bbc1cc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 9px;
+}
+
+.install-button span { font-size: 10px; font-weight: 750; }
+
+.brand-mark {
+  object-fit: cover;
+  box-shadow: 0 8px 18px rgba(83, 88, 216, .22);
+}
+
+.google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+.google-g {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  color: #4285f4;
+  border: 1px solid #e5e7ed;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 850;
+  font-family: Arial, sans-serif;
+}
+
+/* Midnight and Light are explicit data-theme modes. */
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='light'] body { background: #f6f7fb; }
+:root[data-theme='light'] .app-shell { background: #f6f7fb; color: #1d2942; }
+:root[data-theme='light'] .sidebar { background: #fff; border-right-color: #e9ebf2; }
+:root[data-theme='light'] .brand,
+:root[data-theme='light'] .topbar h1,
+:root[data-theme='light'] .section-heading h2,
+:root[data-theme='light'] .plan-toolbar h2,
+:root[data-theme='light'] .profile-text strong,
+:root[data-theme='light'] .activity-copy h3,
+:root[data-theme='light'] .timeline-time strong,
+:root[data-theme='light'] .planner-date strong,
+:root[data-theme='light'] .modal-heading h2,
+:root[data-theme='light'] .practice-heading h2,
+:root[data-theme='light'] .prompt-card h3,
+:root[data-theme='light'] .practice-main textarea,
+:root[data-theme='light'] .prep-card h3,
+:root[data-theme='light'] .progress-subtitle,
+:root[data-theme='light'] .progress-hero h2,
+:root[data-theme='light'] .empty-plan h3,
+:root[data-theme='light'] .auth-modal input,
+:root[data-theme='light'] .activity-modal input { color: #30394f; }
+:root[data-theme='light'] .main-content { background: #f6f7fb; }
+:root[data-theme='light'] .nav-item { color: #7a8293; }
+:root[data-theme='light'] .nav-item.active { background: #f0f1ff; color: #555bd8; }
+:root[data-theme='light'] .nav-item:hover,
+:root[data-theme='light'] .nav-item.active:hover { background: #f6f7fb; }
+:root[data-theme='light'] .sidebar-reminder,
+:root[data-theme='light'] .summary-strip > div,
+:root[data-theme='light'] .schedule-section,
+:root[data-theme='light'] .activity-card,
+:root[data-theme='light'] .plan-toolbar + .timeline,
+:root[data-theme='light'] .reminder-settings,
+:root[data-theme='light'] .practice-main,
+:root[data-theme='light'] .prep-card,
+:root[data-theme='light'] .prompt-card,
+:root[data-theme='light'] .feedback-card,
+:root[data-theme='light'] .teacher-note,
+:root[data-theme='light'] .progress-view,
+:root[data-theme='light'] .activity-modal,
+:root[data-theme='light'] .auth-modal,
+:root[data-theme='light'] .account-summary { background: #fff; border-color: #eceef4; }
+:root[data-theme='light'] .sidebar-reminder { background: #faf9ff; border-color: #eeeafa; }
+:root[data-theme='light'] .sidebar-reminder strong,
+:root[data-theme='light'] .reminder-copy strong,
+:root[data-theme='light'] .activity-copy span,
+:root[data-theme='light'] .summary-strip p span,
+:root[data-theme='light'] .streak span,
+:root[data-theme='light'] .eyebrow,
+:root[data-theme='light'] .section-kicker,
+:root[data-theme='light'] .timeline-time span,
+:root[data-theme='light'] .activity-end,
+:root[data-theme='light'] .reminder-copy span,
+:root[data-theme='light'] .profile-text span,
+:root[data-theme='light'] .prompt-card span,
+:root[data-theme='light'] .teacher-note span,
+:root[data-theme='light'] .progress-description,
+:root[data-theme='light'] .progress-hero span:not(.summary-icon),
+:root[data-theme='light'] .empty-plan p { color: #969dac; }
+:root[data-theme='light'] .build-badge,
+:root[data-theme='light'] .streak,
+:root[data-theme='light'] .theme-button,
+:root[data-theme='light'] .icon-button,
+:root[data-theme='light'] .dismiss-button,
+:root[data-theme='light'] .outline-button,
+:root[data-theme='light'] .day-tab,
+:root[data-theme='light'] .coach-shortcut,
+:root[data-theme='light'] .record-button,
+:root[data-theme='light'] .activity-check,
+:root[data-theme='light'] .activity-title-input,
+:root[data-theme='light'] .activity-edit-controls input,
+:root[data-theme='light'] .reminder-time input,
+:root[data-theme='light'] .activity-modal input,
+:root[data-theme='light'] .auth-modal input { background: #fff; border-color: #e6e8ef; color: #7d8494; }
+:root[data-theme='light'] .day-tab.active { background: #fff; border-color: #e9eaf2; color: #4f56ce; }
+:root[data-theme='light'] .reminder-banner,
+:root[data-theme='light'] .planner-intro,
+:root[data-theme='light'] .prompt-card,
+:root[data-theme='light'] .focus-strip { background: #f8f8ff; border-color: #e8e9ff; }
+:root[data-theme='light'] .timeline-rail::before { background: #e9ebf2; }
+:root[data-theme='light'] .timeline-dot { background: #fff; border-color: #e8eaf2; }
+:root[data-theme='light'] .timeline-item.completed .activity-card { background: #fbfdfc; }
+:root[data-theme='light'] .feedback-card { background: #fff; }
+:root[data-theme='light'] .feedback-score { background: #f5f5ff; }
+:root[data-theme='light'] .feedback-points strong { color: #454e63; }
+:root[data-theme='light'] .practice-main textarea { background: #fff; border-color: #e6e8f0; color: #39435a; }
+:root[data-theme='light'] .progress-bar { background: #edeef5; }
+:root[data-theme='light'] .empty-plan { background: #fcfcfe; border-color: #dde0ea; }
+:root[data-theme='light'] .mobile-nav { background: rgba(255,255,255,.97); border-color: #e9ebf2; }
+:root[data-theme='light'] .onboarding-modal { background: #fff; border-color: #e7e9f0; }
+:root[data-theme='light'] .onboarding-modal h2 { color: #263149; }
+:root[data-theme='light'] .onboarding-copy { color: #9299a8; }
+:root[data-theme='light'] .onboarding-modal label { color: #737b8c; }
+:root[data-theme='light'] .onboarding-modal input,
+:root[data-theme='light'] .onboarding-modal select { background: #fff; border-color: #e5e7ee; color: #30394f; }
+:root[data-theme='light'] .audio-review { background: #fff; border-color: #e8eaf0; }
+:root[data-theme='light'] .audio-review strong { color: #545d70; }
+
 @media (max-width: 760px) {
   .onboarding-grid { grid-template-columns: 1fr; }
   .onboarding-modal { padding: 20px; }

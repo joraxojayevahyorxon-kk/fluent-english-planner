@@ -49,3 +49,9 @@ The app uses Supabase email/password and Google authentication. Supabase configu
 5. Redeploy the website with **Actions → Deploy to GitHub Pages**.
 
 Google sign-in also requires the provider client ID and secret from Google Cloud, configured inside Supabase.
+
+Add this exact Supabase callback URL in Google OAuth and Supabase provider settings:
+
+`https://<project-ref>.supabase.co/auth/v1/callback`
+
+Also add `https://joraxojayevahyorxon-kk.github.io/fluent-english-planner/` as an allowed redirect URL.

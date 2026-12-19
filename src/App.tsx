@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleHelp,
   Clock3,
+  Download,
   Flame,
   Headphones,
   LayoutDashboard,
@@ -16,7 +17,9 @@ import {
   Play,
   Plus,
   Save,
+  Moon,
   Sparkles,
+  Sun,
   Utensils,
   X,
 } from 'lucide-react'
@@ -78,11 +81,16 @@ declare global {
   }
 }
 
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
+}
+
 const STORAGE_KEY = 'fluent-daily-plans-v3'
 const REMINDER_KEY = 'fluent-plan-reminder-time'
 const DEFAULT_REMINDER_TIME = '19:45'
 const geminiCoachUrl = (import.meta.env.VITE_GEMINI_COACH_URL ?? '').replace(/\/+$/, '')
-const appBuild = 'Personal 2.0'
+const appBuild = 'Personal 2.1'
 
 const speakingPrompts = [
   { part: 'Part 1', title: 'Your English routine', prompt: 'How often do you practise English, and which activity helps you improve the most? Why?' },
@@ -276,6 +284,10 @@ function App() {
   const [user, setUser] = useState<User | null>(null)
   const [showAuth, setShowAuth] = useState(false)
   const [cloudSyncStatus, setCloudSyncStatus] = useState(supabase ? 'Local mode · signing in to sync' : 'Local mode')
+  const [theme, setTheme] = useState<'midnight' | 'light'>(() =>
+    (localStorage.getItem('fluent-theme-v1') as 'midnight' | 'light' | null) ?? 'midnight',
+  )
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null)
   const cloudLoadedRef = useRef(false)
   const [now, setNow] = useState(() => new Date())
   const [plans, setPlans] = useState<Record<string, DayPlan>>(readPlans)
@@ -348,6 +360,20 @@ function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(plans))
   }, [plans])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('fluent-theme-v1', theme)
+  }, [theme])
+
+  useEffect(() => {
+    const captureInstallPrompt = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as InstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', captureInstallPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', captureInstallPrompt)
+  }, [])
 
   useEffect(() => {
     if (!supabase) return
@@ -732,7 +758,7 @@ function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <button className="brand" onClick={() => setView('Today')} aria-label="Fluent home">
-          <span className="brand-mark">F</span><span>Fluent</span>
+          <img className="brand-mark" src={`${import.meta.env.BASE_URL}fluent-key.svg`} alt="" /><span>Fluent</span>
         </button>
         <nav className="main-nav" aria-label="Main navigation">
           {([
@@ -770,6 +796,27 @@ function App() {
           </div>
           <div className="header-actions">
             <div className="build-badge" title={`Fluent build ${appBuild}`}>{appBuild}</div>
+            {installPrompt && (
+              <button
+                className="theme-button install-button"
+                onClick={async () => {
+                  await installPrompt.prompt()
+                  await installPrompt.userChoice
+                  setInstallPrompt(null)
+                }}
+                aria-label="Install Fluent app"
+              >
+                <Download size={16} /><span>Install</span>
+              </button>
+            )}
+            <button
+              className="theme-button"
+              onClick={() => setTheme((current) => current === 'midnight' ? 'light' : 'midnight')}
+              aria-label={theme === 'midnight' ? 'Switch to light theme' : 'Switch to midnight theme'}
+              title={theme === 'midnight' ? 'Light mode' : 'Midnight mode'}
+            >
+              {theme === 'midnight' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
             <div className="streak"><Flame size={17} fill="currentColor" /><strong>{completedCount}/{todayPlan.activities.length}</strong><span>done today</span></div>
           </div>
         </header>
@@ -1099,7 +1146,11 @@ function AuthModal({ user, onClose }: { user: User | null; onClose: () => void }
     setBusy(true)
     setStatus('')
     const action = mode === 'signup'
-      ? supabase.auth.signUp({ email: email.trim(), password })
+      ? supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}` },
+        })
       : supabase.auth.signInWithPassword({ email: email.trim(), password })
     const { error } = await action
     setBusy(false)
@@ -1153,6 +1204,7 @@ function AuthModal({ user, onClose }: { user: User | null; onClose: () => void }
         ) : (
           <>
             <button type="button" className="google-button" onClick={signInWithGoogle} disabled={busy || !supabase}>
+              <span className="google-g" aria-hidden="true">G</span>
               Continue with Google
             </button>
             <div className="auth-divider"><span>or use email</span></div>

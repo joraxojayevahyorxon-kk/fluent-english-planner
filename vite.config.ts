@@ -11,7 +11,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['fluent-key.svg'],
       workbox: {
         cleanupOutdatedCaches: true,
         clientsClaim: true,
@@ -29,7 +29,7 @@ export default defineConfig({
         scope: base,
         icons: [
           {
-            src: `${base}icon.svg`,
+            src: `${base}fluent-key.svg`,
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any maskable',
