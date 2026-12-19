@@ -24,4 +24,16 @@ Pushing to `main` builds and deploys the app to GitHub Pages:
 
 <https://joraxojayevahyorxon-kk.github.io/fluent-english-planner/>
 
-On iPhone or iPad, open the site in Safari, tap **Share**, then **Add to Home Screen**. Plans are stored in that browser on that device. The reminder appears while the app is open; background push delivery, account-based cross-device sync, and a connected generative AI service need backend setup and are not included yet.
+On iPhone or iPad, open the site in Safari, tap **Share**, then **Add to Home Screen**. Plans are stored in that browser on that device. The planning reminder appears while the app is open; scheduled background push and account-based cross-device sync are not included.
+
+## Connect the Gemini speaking teacher
+
+The public Pages site cannot safely hold an AI key. The Gemini key is read only by the Cloudflare Worker in `functions/worker`.
+
+1. Create a Gemini API key in Google AI Studio and a Cloudflare account with Workers and a `workers.dev` subdomain enabled.
+2. In the GitHub repository, open **Settings → Secrets and variables → Actions**. Add repository secrets `GEMINI_API_KEY` and `CLOUDFLARE_API_TOKEN`, and add the repository variable `CLOUDFLARE_ACCOUNT_ID`.
+3. Give the Cloudflare API token permission to edit Workers. In **Actions**, run **Deploy Gemini speaking coach**. The run log prints the Worker base URL.
+4. Add that base URL as the repository variable `GEMINI_COACH_URL` (for example, `https://fluent-english-coach.example.workers.dev`).
+5. In **Actions**, run **Deploy to GitHub Pages** again.
+
+The app shows **Gemini AI connected** after the Worker health check succeeds. Without the URL configured, it continues to use its offline speaking feedback. The Worker restricts browser origins, limits input sizes, and applies a basic per-IP request throttle; set usage limits for the Gemini key in Google AI Studio as an additional safeguard. Do not put the Gemini key in frontend code or paste it into chat.

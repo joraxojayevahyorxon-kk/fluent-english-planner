@@ -36,6 +36,16 @@ type DayPlan = {
   activities: Activity[]
 }
 
+type CoachFeedback = {
+  score: number
+  words: number
+  strengths: string[]
+  improvements: string[]
+  sampleRewrite?: string
+  followUp?: string
+  source: 'offline' | 'gemini'
+}
+
 type View = 'Today' | 'Plan tomorrow' | 'Speaking coach' | 'Progress'
 
 type SpeechResultEvent = {
@@ -62,6 +72,7 @@ declare global {
 const STORAGE_KEY = 'fluent-daily-plans-v2'
 const REMINDER_KEY = 'fluent-plan-reminder-time'
 const DEFAULT_REMINDER_TIME = '19:45'
+const geminiCoachUrl = (import.meta.env.VITE_GEMINI_COACH_URL ?? '').replace(/\/+$/, '')
 
 const routineTemplate: Activity[] = [
   { id: 'wake', title: 'Wake up', start: '05:00', end: '05:30', kind: 'routine', completed: false },
@@ -148,7 +159,7 @@ function getActivityMinutes(activity: Activity) {
   return end - start
 }
 
-function getCoachFeedback(answer: string) {
+function getCoachFeedback(answer: string): CoachFeedback {
   const words = answer.trim().split(/\s+/).filter(Boolean)
   const lower = answer.toLowerCase()
   const uniqueRatio = words.length ? new Set(words.map((word) => word.toLowerCase())).size / words.length : 0
@@ -173,6 +184,32 @@ function getCoachFeedback(answer: string) {
     words: words.length,
     strengths,
     improvements: improvements.slice(0, 4),
+    source: 'offline',
+  }
+}
+
+function parseGeminiFeedback(value: unknown, wordCount: number): CoachFeedback {
+  if (!value || typeof value !== 'object') throw new Error('The teacher returned an invalid response.')
+  const feedback = value as Record<string, unknown>
+  if (
+    typeof feedback.score !== 'number'
+    || !Array.isArray(feedback.strengths)
+    || !feedback.strengths.every((item) => typeof item === 'string')
+    || !Array.isArray(feedback.improvements)
+    || !feedback.improvements.every((item) => typeof item === 'string')
+    || typeof feedback.sampleRewrite !== 'string'
+    || typeof feedback.followUp !== 'string'
+  ) {
+    throw new Error('The teacher returned an incomplete review.')
+  }
+  return {
+    score: Math.max(1, Math.min(9, Math.round(feedback.score))),
+    words: wordCount,
+    strengths: feedback.strengths.slice(0, 4),
+    improvements: feedback.improvements.slice(0, 4),
+    sampleRewrite: feedback.sampleRewrite,
+    followUp: feedback.followUp,
+    source: 'gemini',
   }
 }
 
@@ -186,7 +223,12 @@ function App() {
   const [showAddActivity, setShowAddActivity] = useState(false)
   const [speakingPrompt, setSpeakingPrompt] = useState(speakingPrompts[0])
   const [answer, setAnswer] = useState('')
-  const [coachFeedback, setCoachFeedback] = useState<ReturnType<typeof getCoachFeedback> | null>(null)
+  const [coachFeedback, setCoachFeedback] = useState<CoachFeedback | null>(null)
+  const [coachLoading, setCoachLoading] = useState(false)
+  const [coachError, setCoachError] = useState('')
+  const [teacherStatus, setTeacherStatus] = useState<'offline' | 'checking' | 'connected' | 'unavailable'>(
+    geminiCoachUrl ? 'checking' : 'offline',
+  )
   const [isListening, setIsListening] = useState(false)
   const [speechError, setSpeechError] = useState('')
   const [timerSeconds, setTimerSeconds] = useState(60)
@@ -213,6 +255,21 @@ function App() {
   useEffect(() => {
     localStorage.setItem(REMINDER_KEY, reminderTime)
   }, [reminderTime])
+
+  useEffect(() => {
+    if (!geminiCoachUrl) return
+    const controller = new AbortController()
+    fetch(`${geminiCoachUrl}/health`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Coach health check failed')
+        return response.json() as Promise<{ aiConfigured?: boolean }>
+      })
+      .then((health) => setTeacherStatus(health.aiConfigured ? 'connected' : 'unavailable'))
+      .catch(() => {
+        if (!controller.signal.aborted) setTeacherStatus('unavailable')
+      })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(new Date()), 30_000)
@@ -351,13 +408,40 @@ function App() {
     recognition.start()
   }
 
-  function reviewAnswer() {
+  async function reviewAnswer() {
     if (!answer.trim()) {
       setSpeechError('Write or record your answer first, then ask your teacher to review it.')
       return
     }
     setSpeechError('')
-    setCoachFeedback(getCoachFeedback(answer))
+    setCoachError('')
+    if (!geminiCoachUrl) {
+      setCoachFeedback(getCoachFeedback(answer))
+      return
+    }
+
+    setCoachLoading(true)
+    try {
+      const response = await fetch(`${geminiCoachUrl}/api/coach`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: speakingPrompt, answer }),
+      })
+      const result: unknown = await response.json()
+      if (!response.ok) {
+        const message = result && typeof result === 'object' && 'error' in result && typeof result.error === 'string'
+          ? result.error
+          : `The teacher service returned HTTP ${response.status}.`
+        throw new Error(message)
+      }
+      setCoachFeedback(parseGeminiFeedback(result, answer.trim().split(/\s+/).length))
+      setTeacherStatus('connected')
+    } catch (error) {
+      setTeacherStatus('unavailable')
+      setCoachError(error instanceof Error ? error.message : 'The AI teacher could not respond. Please try again.')
+    } finally {
+      setCoachLoading(false)
+    }
   }
 
   function nextPrompt() {
@@ -487,7 +571,7 @@ function App() {
         {view === 'Speaking coach' && (
           <section className="practice-layout">
             <div className="practice-main">
-              <div className="practice-heading"><div className="coach-icon"><Sparkles size={21} /></div><div><p className="section-kicker">SPEAKING PRACTICE</p><h2>Your English teacher</h2></div><span className="offline-badge">Practice mode</span></div>
+              <div className="practice-heading"><div className="coach-icon"><Sparkles size={21} /></div><div><p className="section-kicker">SPEAKING PRACTICE</p><h2>Your English teacher</h2></div><span className={teacherStatus === 'connected' ? 'offline-badge connected' : 'offline-badge'}>{teacherStatus === 'connected' ? 'Gemini AI connected' : teacherStatus === 'checking' ? 'Connecting Gemini…' : teacherStatus === 'unavailable' ? 'Gemini unavailable' : 'Offline practice mode'}</span></div>
               <div className="prompt-card">
                 <div><p className="section-kicker">IELTS SPEAKING · PART 2</p><h3>{speakingPrompt}</h3><span>Speak for 1–2 minutes. Give a clear answer, a reason, and a real example.</span></div>
                 <button className="outline-button" onClick={nextPrompt}><ChevronRight size={16} /> New topic</button>
@@ -504,14 +588,22 @@ function App() {
               {speechError && <p className="inline-error">{speechError}</p>}
               <div className="review-row">
                 <span>{answer.trim().split(/\s+/).filter(Boolean).length} words</span>
-                <button className="save-button" onClick={reviewAnswer}><Sparkles size={16} /> Review my answer</button>
+                <button className="save-button" onClick={reviewAnswer} disabled={coachLoading}><Sparkles size={16} /> {coachLoading ? 'Teacher is reviewing…' : 'Review my answer'}</button>
               </div>
+              {coachError && (
+                <div className="coach-error">
+                  <p className="inline-error">{coachError}</p>
+                  {geminiCoachUrl && <button className="outline-button" onClick={() => { setCoachFeedback(getCoachFeedback(answer)); setCoachError('') }}>Use offline review</button>}
+                </div>
+              )}
               {coachFeedback && (
                 <div className="feedback-card">
-                  <div className="feedback-score"><span>Practice estimate</span><strong>{coachFeedback.score}<small>/9</small></strong><em>{coachFeedback.words} words reviewed</em></div>
+                  <div className="feedback-score"><span>{coachFeedback.source === 'gemini' ? 'AI practice estimate' : 'Offline estimate'}</span><strong>{coachFeedback.score}<small>/9</small></strong><em>{coachFeedback.words} words reviewed</em></div>
                   <div className="feedback-points">
                     {coachFeedback.strengths.length > 0 && <div><strong className="positive">What you did well</strong>{coachFeedback.strengths.map((tip) => <p key={tip}><Check size={15} />{tip}</p>)}</div>}
                     <div><strong>Next improvements</strong>{coachFeedback.improvements.map((tip) => <p key={tip}><ChevronRight size={15} />{tip}</p>)}</div>
+                    {coachFeedback.sampleRewrite && <div><strong>Try saying it this way</strong><p>{coachFeedback.sampleRewrite}</p></div>}
+                    {coachFeedback.followUp && <div><strong>Teacher asks</strong><p>{coachFeedback.followUp}</p></div>}
                   </div>
                 </div>
               )}
@@ -525,7 +617,7 @@ function App() {
                   <button className="icon-button" aria-label="Reset preparation timer" onClick={resetTimer}><Clock3 size={17} /></button>
                 </div>
               </div>
-              <div className="teacher-note"><Sparkles size={18} /><div><strong>How feedback works</strong><span>This built-in, rule-based coach reviews answer length, linking phrases, examples, repeated words, and common grammar slips. It works without an API key, but it is not connected to a generative AI service and its score is not an official IELTS score.</span></div></div>
+              <div className="teacher-note"><Sparkles size={18} /><div><strong>How feedback works</strong><span>{teacherStatus === 'connected' ? 'Gemini reviews your response, gives specific speaking advice, suggests a stronger version, and asks a follow-up question. Your answer is sent to Google for review; scores are practice estimates, not official IELTS scores.' : teacherStatus === 'unavailable' ? 'Gemini could not be reached. Check the secure service settings; the built-in offline review is available until it is connected.' : 'Offline feedback checks answer length, linking phrases, examples, repeated words, and common grammar slips. Connect the secure Gemini service for conversational AI feedback.'}</span></div></div>
               <div className="teacher-note"><Mic size={18} /><div><strong>Speaking on iPhone</strong><span>Allow microphone access. If Safari speech recognition isn’t available, type your answer and get the same review.</span></div></div>
             </aside>
           </section>

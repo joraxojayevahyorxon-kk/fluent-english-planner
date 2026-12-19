@@ -1,0 +1,7 @@
+name = "fluent-english-coach"
+main = "worker.js"
+compatibility_date = "2026-12-19"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://joraxojayevahyorxon-kk.github.io"

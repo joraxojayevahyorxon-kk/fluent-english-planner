@@ -30,6 +30,8 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Build app
+        env:
+          VITE_GEMINI_COACH_URL: ${{ vars.GEMINI_COACH_URL }}
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
